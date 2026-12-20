@@ -14,6 +14,7 @@ import GlassCard from '../../components/ui/GlassCard.jsx';
 import GlassButton from '../../components/ui/GlassButton.jsx';
 import LiquidIcon from '../../components/ui/LiquidIcon.jsx';
 import SectionTitle from '../../components/ui/SectionTitle.jsx';
+import { askGemini } from '../../service/gemini.js';
 
 
 // Placeholder question set — clicking one fills the input box only
@@ -25,32 +26,6 @@ const suggestedQuestions = [
   { id: 5, icon: Bug, label: '🐛 White spots on leaves' },
   { id: 6, icon: DollarSign, label: '💰 Should I sell tomatoes today?' },
 ];
-
-// Dummy response generator — no API yet, keyword-matched canned answers
-function getFakeResponse(question) {
-  const q = question.toLowerCase();
-
-  if (q.includes('yellow')) {
-    return 'Based on your question, nitrogen deficiency may be causing yellow leaves. Consider a balanced NPK top-dressing and check the soil moisture level around the roots.';
-  }
-  if (q.includes('best crop') || q.includes('season')) {
-    return 'For the current season and typical soil conditions in your region, short-duration paddy or pulses tend to perform well. A soil test would help narrow this down further.';
-  }
-  if (q.includes('rain')) {
-    return 'Current patterns suggest a moderate chance of rain in the next 24-48 hours. I would hold off on any spraying until conditions clear up.';
-  }
-  if (q.includes('water') || q.includes('paddy')) {
-    return 'Paddy typically needs 5-10 cm of standing water during the vegetative stage, tapering off closer to harvest. Avoid letting the field fully dry until grain filling is done.';
-  }
-  if (q.includes('white spot') || q.includes('spot')) {
-    return 'White spots on leaves are often a sign of fungal infection like powdery mildew. A sulfur-based fungicide applied early morning usually helps control the spread.';
-  }
-  if (q.includes('sell') || q.includes('price')) {
-    return 'Tomato prices are expected to rise in the next 2 days based on recent market trends. Consider waiting before selling if storage allows.';
-  }
-
-  return "That's a good question. Based on general farming best practices, I'd recommend monitoring the crop closely over the next few days and checking soil and moisture conditions before taking action.";
-}
 
 const heroVariants = {
   hidden: { opacity: 0, y: 16 },
@@ -97,7 +72,7 @@ export default function XFarmAI() {
     }
   }, [messages, isThinking]);
 
-  const sendMessage = (text) => {
+  const sendMessage = async (text) => {
     const trimmed = text.trim();
     if (!trimmed || isThinking) return;
 
@@ -111,16 +86,15 @@ export default function XFarmAI() {
     setInput('');
     setIsThinking(true);
 
-    setTimeout(() => {
-  const aiMessage = {
-    id: `a-${Date.now()}`,
-    role: "ai",
-    text: getFakeResponse(trimmed),
-  };
-
-  setMessages((prev) => [...prev, aiMessage]);
-  setIsThinking(false);
-}, 1800);
+    try {
+      const reply = await askGemini(trimmed);
+      setMessages((prev) => [
+        ...prev,
+        { id: `a-${Date.now()}`, role: 'ai', text: reply },
+      ]);
+    } finally {
+      setIsThinking(false);
+    }
   };
 
   const handleSend = () => {
